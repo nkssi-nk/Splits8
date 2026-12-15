@@ -76,12 +76,12 @@ fun Overlays() {
     Sheet8(Router.testInfo, onClose = { Router.testInfo = null }, large = true) { k -> TestInfoSheet(k) }
     // 목표 시간 · 더블 시트는 아이폰처럼 더 어두운 #141414 (회색 러닝 막대가 보이게)
     Sheet8(Router.raceSheet, onClose = { Router.raceSheet = null }, large = Router.raceSheet == "doubles",
-        bg = androidx.compose.ui.graphics.C.ad(0x141414)) { k ->
+        bg = com.nkssi.splits8.ui.C.ad(0x141414)) { k ->
         if (k == "doubles") DoublesPlanSheet() else GoalTimeSheet()
     }
     Sheet8(Router.userMenu, onClose = { Router.userMenu = null }) { u -> UserMenuSheet(u) }
     Sheet8(Router.partnerFor, onClose = { Router.partnerFor = null }) { id -> PartnerSheet(id) }
-    Sheet8(Router.cheerTo, onClose = { Router.cheerTo = null }, bg = androidx.compose.ui.graphics.C.ad(0x1C1C1E)) { f -> CheerSheet(f) }
+    Sheet8(Router.cheerTo, onClose = { Router.cheerTo = null }, bg = com.nkssi.splits8.ui.C.ad(0x1C1C1E)) { f -> CheerSheet(f) }
     Sheet8(Router.finish, onClose = { Router.finish = null }) { rec -> FinishSheet(rec) }
     Sheet8(Router.officialFor, onClose = { Router.officialFor = null }, large = true) { ev -> OfficialImportSheet(ev) }
     ToastHost()

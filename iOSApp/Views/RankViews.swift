@@ -57,7 +57,8 @@ struct OfficialEntrySection: View {
             Text("After the race, take a screenshot of your result on the official results page and add it here. The photo is read only on this device. Your recorded workout stays as it is, and the official result is saved as one more record.")
                 .font(F.t(13)).foregroundStyle(C.text2).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 4)
-            YellowButton(height: 48, radius: 24, enabled: ev.isSet, action: { sheet = true }) {
+            // 1.2.9: 목표 대회가 미래여도 지난 대회를 골라 넣을 수 있게 늘 켬
+            YellowButton(height: 48, radius: 24, action: { sheet = true }) {
                 Text("Add official result").font(F.t(16, .semibold))
             }
             .accessibilityIdentifier("ev.addOfficial")
@@ -94,6 +95,22 @@ struct OfficialImportView: View {
     @State private var runs: [String] = Array(repeating: "", count: 8)
     @State private var st: [String] = Array(repeating: "", count: 8)
     @State private var rox: String = ""
+    /// 1.2.9: 결과를 넣을 대회 (끝난 대회 목록에서 고름). nil = 직접 적은 이름 + 목표 대회 날짜
+    @State private var picked: EventItem? = nil
+    @State private var didPick = false
+
+    /// 오늘까지 시작한(끝난) 대회, 최근 순
+    private var pastEvents: [EventItem] {
+        let today: String = Fm.ymd.string(from: Date())
+        return store.events.filter { $0.start <= today }.sorted { $0.start > $1.start }
+    }
+    /// 기록 날짜: 고른 대회 → 그 대회가 목표 대회와 같으면 목표 대회 날짜(경기 날), 아니면 대회 첫날
+    private var recordDate: Date {
+        guard let e = picked else { return min(ev.date, Date()) }
+        let evDay: String = Fm.ymd.string(from: ev.date)
+        if e.city == ev.name && evDay >= e.start && evDay <= e.end { return ev.date }
+        return Fm.ymd.date(from: e.start) ?? Date()
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -121,6 +138,7 @@ struct OfficialImportView: View {
 
                     SectionLabel(text: "RESULT", top: 6)
                     VStack(spacing: 0) {
+                        eventPickRow
                         row("Event", $event, numeric: false)
                         divisionRow
                         row("Overall time", $total, placeholder: "1:21:30")
@@ -149,6 +167,14 @@ struct OfficialImportView: View {
             }
         }
         .onAppear {
+            if !didPick {
+                didPick = true
+                // 기본값: 목표 대회가 이미 끝났으면 그 대회, 아니면 가장 최근에 끝난 대회
+                let evDay: String = Fm.ymd.string(from: ev.date)
+                let past: [EventItem] = pastEvents
+                picked = past.first { $0.city == ev.name && evDay >= $0.start && evDay <= $0.end } ?? past.first
+                if let p = picked { event = p.city }
+            }
             if event.isEmpty { event = ev.name }
             if division.isEmpty { division = Division.of(store.settings.division).name }
         }
@@ -156,6 +182,33 @@ struct OfficialImportView: View {
             guard let it else { return }
             Task { await read(it) }
         }
+    }
+
+    /// 1.2.9: 어느 대회 결과인지 고르기 (끝난 대회만)
+    private var eventPickRow: some View {
+        HStack {
+            Text("Race").font(F.t(15))
+            Spacer(minLength: 8)
+            Menu {
+                ForEach(pastEvents.prefix(40)) { e in
+                    Button(e.city + " · " + Self.short(e.start)) { picked = e; event = e.city }
+                }
+                Button("Other".l10n) { picked = nil }
+            } label: {
+                Text(picked.map { $0.city + " · " + Self.short($0.start) } ?? "Other".l10n)
+                    .font(F.t(15)).foregroundStyle(C.accent).lineLimit(1)
+            }
+            .accessibilityIdentifier("official.race")
+        }
+        .padding(.vertical, 10).padding(.horizontal, 16)
+    }
+
+    private static func short(_ ymd: String) -> String {
+        guard let d = Fm.ymd.date(from: ymd) else { return ymd }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: Locale.preferredLanguages.first ?? "en")
+        f.setLocalizedDateFormatFromTemplate("yMMMd")
+        return f.string(from: d)
     }
 
     private var divisionRow: some View {
@@ -225,7 +278,7 @@ struct OfficialImportView: View {
                                field: Int(field.trimmingCharacters(in: .whitespaces)),
                                time: t, event: event.trimmingCharacters(in: .whitespaces), division: division)
         let rec: Record = OfficialParse.record(runs: runSecs.compactMap { $0 }, st: stSecs.compactMap { $0 },
-                                               rox: secs(rox) ?? 0, official: o, date: ev.date)
+                                               rox: secs(rox) ?? 0, official: o, date: recordDate)
         store.add(rec)
         dismiss()
         Router.shared.open(rec, from: .race)

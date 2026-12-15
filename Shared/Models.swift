@@ -1382,7 +1382,7 @@ extension Mode {
     /// 달력 점 색: 트레이닝 노랑 · PFT 보라 · 풀시뮬 하늘색 · 레이스 주황
     var calendarHex: UInt32 {
         switch self {
-        case .training: return 0xFFE600
+        case .training: return Appear.light ? 0xD1AC00 : 0xFFE600   // 1.2.9: 라이트 모드에선 흰 바탕에 보이게 진하게
         case .pft: return 0xBF5AF2
         case .sim: return 0x64D2FF
         case .race: return 0xFF9F0A

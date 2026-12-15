@@ -239,6 +239,11 @@ private fun Modifier.clipRight(f: Float) = drawWithContent {
 /** 노란 유리 바탕. on=false 면 회색 비활성 바탕 */
 fun Modifier.yellowFill(shape: Shape, on: Boolean = true, glow: Boolean = true): Modifier {
     if (!on) return this.clip(shape).background(C.ink.copy(alpha = 0.12f), shape)
+    // 1.2.9: 라이트 모드는 노란 유리 대신 진한 금색 (흰 글자가 보이게, 아이폰과 같게)
+    if (Appear.light) return this
+        .then(if (glow) Modifier.shadow(9.dp, shape, ambientColor = C.accent.copy(alpha = 0.25f), spotColor = C.accent.copy(alpha = 0.3f)) else Modifier)
+        .clip(shape)
+        .background(C.accent, shape)
     return this
         .then(if (glow) Modifier.shadow(9.dp, shape, ambientColor = Color(0x33FFD600), spotColor = Color(0x55FFD600)) else Modifier)
         .clip(shape)
@@ -246,7 +251,7 @@ fun Modifier.yellowFill(shape: Shape, on: Boolean = true, glow: Boolean = true):
         .border(
             1.dp,
             Brush.verticalGradient(
-                0f to C.ink.copy(alpha = 0.6f), 0.12f to C.ink.copy(alpha = 0f),
+                0f to Color.White.copy(alpha = 0.6f), 0.12f to Color.White.copy(alpha = 0f),
                 0.88f to Color.Black.copy(alpha = 0f), 1f to Color.Black.copy(alpha = 0.10f),
             ),
             shape,

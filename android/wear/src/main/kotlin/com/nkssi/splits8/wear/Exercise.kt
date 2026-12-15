@@ -92,7 +92,15 @@ class HealthSensors(private val context: Context) : WorkoutSensors {
         placeAsked = false
         client.setUpdateCallback(callback)
         scope.launch {
+            // 1.2.9 (아이폰 워치 자유 러닝 0 멈춤과 같은 대비): 앞에서 꺼지지 않은 우리 운동이 남아 있으면 먼저 끝내고,
+            // 시작이 실패하면 1초 뒤 한 번 더
             runCatching {
+                if (client.getCurrentExerciseInfo().exerciseTrackedStatus == ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS) {
+                    client.endExercise(); delay(500)
+                }
+            }
+            for (attempt in 0 until 2) {
+            val ok = runCatching {
                 val type = when {
                     cfg.hiit -> ExerciseType.HIGH_INTENSITY_INTERVAL_TRAINING
                     cfg.gps -> ExerciseType.RUNNING
@@ -113,6 +121,9 @@ class HealthSensors(private val context: Context) : WorkoutSensors {
                     .setIsGpsEnabled(cfg.gps && DataType.LOCATION in want)
                     .build()
                 client.startExercise(config)
+            }.isSuccess
+            if (ok) break
+            delay(1000)
             }
             // 실내: 동네 이름은 마지막으로 알던 위치로
             if (!cfg.gps) lastKnownPlace()

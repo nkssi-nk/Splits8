@@ -264,9 +264,9 @@ fun TabBar8(modifier: Modifier = Modifier) {
     val shape = CircleShape
     BoxWithConstraints(
         modifier.fillMaxWidth().height(barH)
-            .shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .shadow(if (Appear.light) 10.dp else 16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape)
-            .background(Color(0xE6161616))
+            .background(if (Appear.light) Color.White else Color(0xE6161616))   // 1.2.9: 라이트 모드는 불투명 흰 바탕
             .border(0.5.dp, C.ink.copy(alpha = 0.1f), shape),
     ) {
         val side = 6.dp

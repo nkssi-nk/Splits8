@@ -71,6 +71,8 @@ import java.util.Locale
 // 날짜를 누르면 아래에 그날 기록·예약이 펼쳐지고, 같은 날짜를 다시 누르면 접힘. 좌우로 밀면 달 넘김
 
 private val raceColor = hex(Mode.Race.calendarHex)
+/** 1.2.9: 라이트 모드에선 트레이닝 노란 점을 진하게 (흰 바탕에서 흐려서) */
+private fun Mode.calHex(): Long = if (this == Mode.Training && com.nkssi.splits8.ui.Appear.light) 0xD1AC00 else calendarHex
 
 private fun modeLabel(m: Mode) = when (m) {
     Mode.Training -> "Training"
@@ -198,12 +200,12 @@ private fun DayCell(d: LocalDate, isSel: Boolean, isToday: Boolean, modifier: Mo
             when {
                 recs.isNotEmpty() -> Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     Mode.entries.filter { m2 -> recs.any { it.mode == m2 } }.forEach {
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(hex(it.calendarHex)))
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(hex(it.calHex())))
                     }
                 }
                 raceDay -> Glyph("i_race", 9.dp, raceColor)
                 else -> Store.plans(d).firstOrNull()?.let {
-                    Box(Modifier.size(7.dp).border(1.5.dp, hex(it.mode.calendarHex), CircleShape))
+                    Box(Modifier.size(7.dp).border(1.5.dp, hex(it.mode.calHex()), CircleShape))
                 }
             }
         }
@@ -235,7 +237,7 @@ private fun Legend(modifier: Modifier) {
 private fun ModeItems() {
     Mode.entries.forEach { m ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(hex(m.calendarHex)))
+            Box(Modifier.size(7.dp).clip(CircleShape).background(hex(m.calHex())))
             T(modeLabel(m), F.t(13, color = C.text2), maxLines = 1)
         }
     }
@@ -304,7 +306,7 @@ private fun PlanRow(p: PlannedWorkout, last: Boolean) {
     Row(Modifier.fillMaxWidth().rowLine(!last).tap { Router.openPlan(p.date, p.mode, p) }.testTag("cal.plan")
         .padding(vertical = 14.dp, horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(8.dp).border(1.5.dp, hex(p.mode.calendarHex), CircleShape))
+        Box(Modifier.size(8.dp).border(1.5.dp, hex(p.mode.calHex()), CircleShape))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             T(p.title, F.t(15, W600), maxLines = 1)
             T(planSub(p), F.t(13, color = C.text2), maxLines = 1, translate = false)

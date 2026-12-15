@@ -109,9 +109,10 @@ fun OfficialEntrySection(ev: RaceEvent) {
     SectionLabel("OFFICIAL RESULT", top = 14.dp)
     T("After the race, take a screenshot of your result on the official results page and add it here. The photo is read only on this device. Your recorded workout stays as it is, and the official result is saved as one more record.",
         F.t(13, color = C.text2), Modifier.padding(horizontal = 4.dp))
-    Box(Modifier.fillMaxWidth().height(48.dp).yellowFill(RoundedCornerShape(50), on = ev.isSet)
-        .press(enabled = ev.isSet, tag = "ev.addOfficial") { Router.officialFor = ev }, contentAlignment = Alignment.Center) {
-        T("Add official result", F.t(16, W600, if (ev.isSet) C.onAccent else C.text3), maxLines = 1)
+    // 1.2.9: 목표 대회가 미래여도 지난 대회를 골라 넣을 수 있게 늘 켬
+    Box(Modifier.fillMaxWidth().height(48.dp).yellowFill(RoundedCornerShape(50))
+        .press(tag = "ev.addOfficial") { Router.officialFor = ev }, contentAlignment = Alignment.Center) {
+        T("Add official result", F.t(16, W600, C.onAccent), maxLines = 1)
     }
     T("Official results ↗", F.t(14, W600, C.accent), Modifier.fillMaxWidth().padding(vertical = 6.dp)
         .tap { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RESULTS_URL))) } }.testTag("ev.officialResults"),
@@ -126,7 +127,23 @@ fun OfficialImportSheet(ev: RaceEvent) {
     var reading by remember { mutableStateOf(false) }
     var readOnce by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
-    var event by remember { mutableStateOf(ev.name) }
+    // 1.2.9: 결과를 넣을 대회 (끝난 대회 목록에서 고름, 최근 순). null = 직접 적은 이름 + 목표 대회 날짜
+    val today = remember { Fm.ymd(java.time.Instant.now()) }
+    val pastEvents = remember(Store.events) { Store.events.filter { it.start <= today }.sortedByDescending { it.start } }
+    val evDay = remember(ev) { Fm.ymd(ev.date) }
+    var picked by remember {
+        mutableStateOf(pastEvents.firstOrNull { it.city == ev.name && evDay >= it.start && evDay <= it.end } ?: pastEvents.firstOrNull())
+    }
+    var raceOpen by remember { mutableStateOf(false) }
+    var event by remember { mutableStateOf(picked?.city ?: ev.name) }
+    fun recordDate(): java.time.Instant {
+        val e = picked ?: return minOf(ev.date, java.time.Instant.now())
+        if (e.city == ev.name && evDay >= e.start && evDay <= e.end) return ev.date
+        return Fm.ymdParse(e.start) ?: java.time.Instant.now()
+    }
+    fun shortDate(ymd: String): String = runCatching {
+        java.time.LocalDate.parse(ymd).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
+    }.getOrDefault(ymd)
     var division by remember { mutableStateOf(Store.settings.div.name) }
     var total by remember { mutableStateOf("") }
     var rank by remember { mutableStateOf("") }
@@ -161,7 +178,7 @@ fun OfficialImportSheet(ev: RaceEvent) {
         if (!canSave) return
         val o = OfficialResult(rank = rank.trim().toIntOrNull(), ageRank = ageRank.trim().toIntOrNull(), field = field.trim().toIntOrNull(),
             time = t, event = event.trim(), division = division)
-        val rec = OfficialParse.record(runSecs.map { it!! }, stSecs.map { it!! }, secs(rox) ?: 0, o, ev.date)
+        val rec = OfficialParse.record(runSecs.map { it!! }, stSecs.map { it!! }, secs(rox) ?: 0, o, recordDate())
         Store.add(rec)
         Router.officialFor = null
         Router.open(rec, Scr.Race)
@@ -228,6 +245,20 @@ fun OfficialImportSheet(ev: RaceEvent) {
 
         SectionLabel("RESULT", top = 6.dp)
         Column(Modifier.fillMaxWidth().card8()) {
+            // 1.2.9: 어느 대회 결과인지 고르기 (끝난 대회만)
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                T("Race", F.t(15), Modifier.weight(1f))
+                T(picked?.let { it.city + " · " + shortDate(it.start) } ?: "Other", F.t(15, color = C.accent),
+                    Modifier.tap { raceOpen = !raceOpen }.testTag("official.race"), maxLines = 1, translate = false)
+            }
+            if (raceOpen) {
+                pastEvents.take(40).forEach { e ->
+                    T(e.city + " · " + shortDate(e.start), F.t(15, color = if (e == picked) C.accent else C.ink),
+                        Modifier.fillMaxWidth().tap { picked = e; event = e.city; raceOpen = false }.padding(vertical = 8.dp, horizontal = 28.dp), translate = false)
+                }
+                T("Other", F.t(15, color = if (picked == null) C.accent else C.ink),
+                    Modifier.fillMaxWidth().tap { picked = null; raceOpen = false }.padding(vertical = 8.dp, horizontal = 28.dp), translate = false)
+            }
             Row8("Event", event, numeric = false, tag = "official.event") { event = it }
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("Division", F.t(15), Modifier.weight(1f))

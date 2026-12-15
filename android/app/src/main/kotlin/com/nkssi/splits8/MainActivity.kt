@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
 fun App(showLogo: Boolean = true) {
     var logo by rememberSaveable { mutableStateOf(showLogo) }
     LaunchedEffect(Unit) {
-        if (logo) { delay(1300); logo = false }
+        if (logo) { delay(750); logo = false }   // 1.2.9: 1초 넘지 않게
     }
     val overlay = Router.ask != null || Router.bonus != null || Router.planRequest != null || Router.testInfo != null || Router.raceSheet != null || Router.userMenu != null || Router.partnerFor != null || Router.finish != null
     // 앱이 앞에 있는 동안: 다른 기기 로그인 확인 (3분마다) · 친구 목록 새로 받기
@@ -124,6 +124,6 @@ fun App(showLogo: Boolean = true) {
     BackHandler(enabled = overlay || (Router.scr != Scr.Home && Router.scr != Scr.Splash)) { Router.back() }
     Box(Modifier.fillMaxSize()) {
         PhoneRoot { s -> ScreenFor(s) }
-        AnimatedVisibility(logo, exit = fadeOut(tween(400))) { LaunchLogo() }
+        AnimatedVisibility(logo, exit = fadeOut(tween(250))) { LaunchLogo() }
     }
 }

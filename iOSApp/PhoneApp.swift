@@ -58,8 +58,9 @@ struct LaunchGate<Content: View>: View {
         }
         .task {
             guard show else { return }
-            try? await Task.sleep(nanoseconds: 1_300_000_000)
-            withAnimation(.easeOut(duration: 0.4)) { show = false }
+            // 1.2.9: 1초 넘지 않게 (보이는 시간 0.75초 + 사라짐 0.25초)
+            try? await Task.sleep(nanoseconds: 750_000_000)
+            withAnimation(.easeOut(duration: 0.25)) { show = false }
         }
     }
 }
@@ -1013,7 +1014,13 @@ struct TabBar8: View {
     }
 
     var body: some View {
-        if #available(iOS 26.0, *) {
+        if Appear.light {
+            // 1.2.9 (대표님 11-27): 라이트 모드는 유리 대신 불투명 흰 바탕 (뒤 글자가 비쳐 지저분해서)
+            row
+                .background(Color.white, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.black.opacity(0.06), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
+        } else if #available(iOS 26.0, *) {
             row
                 // 유리가 뒤 내용을 직접 비추게 둠 (밑에 흐림 판을 깔면 유리 느낌이 사라졌음 — 빌드 19)
                 .glassEffect(.regular.tint(Color(hex: 0x161616, alpha: 0.12)), in: Capsule())
@@ -1033,9 +1040,10 @@ struct TabBar8: View {
 /// 누르는 것은 막지 않음
 struct TabFade: View {
     var body: some View {
-        LinearGradient(stops: [.init(color: .black.opacity(0), location: 0),
-                               .init(color: .black.opacity(0.16), location: 0.5),
-                               .init(color: .black.opacity(0.32), location: 1)],
+        // 1.2.9: 라이트 모드는 바탕색(밝은 회색)으로 덮음
+        LinearGradient(stops: [.init(color: (Appear.light ? C.bg : .black).opacity(0), location: 0),
+                               .init(color: (Appear.light ? C.bg : .black).opacity(Appear.light ? 0.6 : 0.16), location: 0.5),
+                               .init(color: (Appear.light ? C.bg : .black).opacity(Appear.light ? 0.92 : 0.32), location: 1)],
                        startPoint: .top, endPoint: .bottom)
             .frame(height: 96)
             .allowsHitTesting(false)

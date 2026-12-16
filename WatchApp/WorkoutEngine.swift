@@ -307,6 +307,24 @@ final class WorkoutEngine: NSObject {
         // 19번: 음성 안내 "운동을 시작합니다" (+ 첫 구간)
         VoiceCoach.shared.begin(settings, seq: seq, runCard: runLike, open: growsOpen, kind: kind, mode: mode)
 
+        // 1.2.9 (12-15 대표님: 실내 자유 러닝이 시간 · 거리 · 심박 모두 0 에 멈춤)
+        // 다른 운동 세션(보정 화면 · 앞에서 꺼진 앱의 세션)이 남아 있으면 새 세션이 실패함 → 먼저 정리하고 시작, 실패하면 한 번 더
+        Calib.shared.close()
+        endOldSession()
+        sessionTries = 0
+        healthFailed = false
+        startSession(at: now)
+        if buzz { WKInterfaceDevice.current().play(.start) }
+        startPlaceAndRoute()
+    }
+
+    // MARK: 1.2.9 건강 앱 운동 세션 (실패하면 남은 세션을 정리하고 한 번 더)
+
+    @ObservationIgnored private var sessionTries = 0
+    /// 건강 앱 운동 세션을 못 켬 (시간은 워치 시계로 계속 흐르고 기록도 저장됨, 거리 · 심박만 없음)
+    private(set) var healthFailed = false
+
+    private func workoutConfig() -> HKWorkoutConfiguration {
         let cfg = HKWorkoutConfiguration()
         if isHIIT || WKind.isTimer(kind) {
             cfg.activityType = .highIntensityIntervalTraining
@@ -322,41 +340,71 @@ final class WorkoutEngine: NSObject {
             let outdoor = mode != .race && settings.runMode == "outdoor"
             cfg.locationType = outdoor ? .outdoor : .indoor
         }
-        if let s = try? HKWorkoutSession(healthStore: health, configuration: cfg) {
-            let b = s.associatedWorkoutBuilder()
-            let src = HKLiveWorkoutDataSource(healthStore: health, workoutConfiguration: cfg)
-            // 62번: 러닝 카드는 걸음 수 · 보폭도 모음 (케이던스 계산용)
-            if runLike {
-                src.enableCollection(for: HKQuantityType(.stepCount), predicate: nil)
-                src.enableCollection(for: HKQuantityType(.runningStrideLength), predicate: nil)
-            }
-            // 빌드 27: 러닝 속도 (실시간 페이스) — 러닝 운동이면 모두
-            if cfg.activityType == .running {
-                src.enableCollection(for: HKQuantityType(.runningSpeed), predicate: nil)
-            }
-            b.dataSource = src
-            s.delegate = self
-            b.delegate = self
-            session = s; builder = b
-            s.startActivity(with: now)
-            b.beginCollection(withStart: now) { _, _ in }
-            // 설정 › Device › Show on iPhone 이 켜져 있으면 아이폰에 같이 보여 줌 (아이폰 앱이 뒤에서 켜짐)
-            if settings.mirror {
-                Task { @MainActor in
-                    do {
-                        try await s.startMirroringToCompanionDevice()
-                        self.mirroring = true
-                        self.pushLive()
-                    } catch {
-                        // 시작할 때 아이폰이 잠겨 있으면 실패함 → 30초마다 다시 시도
-                        self.mirroring = false
-                        self.mirrorLost = true
-                    }
+        return cfg
+    }
+
+    private func endOldSession() {
+        session?.delegate = nil
+        session?.end()
+        builder?.discardWorkout()
+        session = nil; builder = nil
+    }
+
+    private func startSession(at now: Date) {
+        sessionTries += 1
+        let cfg = workoutConfig()
+        guard let s = try? HKWorkoutSession(healthStore: health, configuration: cfg) else {
+            retrySession()
+            return
+        }
+        let b = s.associatedWorkoutBuilder()
+        let src = HKLiveWorkoutDataSource(healthStore: health, workoutConfiguration: cfg)
+        // 62번: 러닝 카드는 걸음 수 · 보폭도 모음 (케이던스 계산용)
+        if runLike {
+            src.enableCollection(for: HKQuantityType(.stepCount), predicate: nil)
+            src.enableCollection(for: HKQuantityType(.runningStrideLength), predicate: nil)
+        }
+        // 빌드 27: 러닝 속도 (실시간 페이스) — 러닝 운동이면 모두
+        if cfg.activityType == .running {
+            src.enableCollection(for: HKQuantityType(.runningSpeed), predicate: nil)
+        }
+        b.dataSource = src
+        s.delegate = self
+        b.delegate = self
+        session = s; builder = b
+        s.startActivity(with: now)
+        b.beginCollection(withStart: now) { [weak self] ok, _ in
+            if !ok { DispatchQueue.main.async { self?.retrySession() } }
+        }
+        // 설정 › Device › Show on iPhone 이 켜져 있으면 아이폰에 같이 보여 줌 (아이폰 앱이 뒤에서 켜짐)
+        if settings.mirror {
+            Task { @MainActor in
+                do {
+                    try await s.startMirroringToCompanionDevice()
+                    self.mirroring = true
+                    self.pushLive()
+                } catch {
+                    // 시작할 때 아이폰이 잠겨 있으면 실패함 → 30초마다 다시 시도
+                    self.mirroring = false
+                    self.mirrorLost = true
                 }
             }
         }
-        if buzz { WKInterfaceDevice.current().play(.start) }
-        startPlaceAndRoute()
+    }
+
+    /// 세션이 실패함 → 꺼지지 않고 남은 세션(앞에서 앱이 꺼진 운동 등)을 찾아 끝낸 뒤 1초 뒤 한 번 더. 두 번째도 안 되면 시간만 잼
+    fileprivate func retrySession() {
+        guard active, !finished else { return }
+        endOldSession()
+        guard sessionTries < 2 else { healthFailed = true; return }
+        health.recoverActiveWorkoutSession { old, _ in
+            old?.end()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                guard let self, self.active, !self.finished else { return }
+                // 세션 시작 시각은 지금 (앞에서 흐른 시간은 앱이 잰 시간 그대로 기록에 남음)
+                self.startSession(at: Date())
+            }
+        }
     }
 
     // MARK: 동네 이름 · 경로 (실외 러닝)
@@ -942,8 +990,18 @@ extension WorkoutEngine: CLLocationManagerDelegate {
 
 extension WorkoutEngine: HKWorkoutSessionDelegate {
     func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
-                        from fromState: HKWorkoutSessionState, date: Date) {}
-    func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {}
+                        from fromState: HKWorkoutSessionState, date: Date) {
+        // 1.2.9: 운동 중인데 시스템이 세션을 끝내 버림 (다른 운동 앱이 켜짐 등) → 다시 켬
+        guard toState == .ended else { return }
+        DispatchQueue.main.async {
+            if self.active, !self.finished, workoutSession === self.session { self.retrySession() }
+        }
+    }
+    func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
+        DispatchQueue.main.async {
+            if self.active, !self.finished, workoutSession === self.session { self.retrySession() }
+        }
+    }
 
     /// 아이폰에서 보낸 버튼 (Next · Undo · Pause · Resume · End)
     func workoutSession(_ workoutSession: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]) {

@@ -56,7 +56,8 @@ struct SplashView: View {
                     .clipped()
             }
             .ignoresSafeArea()
-            LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0), .init(color: .clear, location: 0.3),
+            // 1.2.9: 노란 사진이라 위는 아주 살짝만 어둡게 (상태바 글자용)
+            LinearGradient(stops: [.init(color: .black.opacity(0.18), location: 0), .init(color: .clear, location: 0.12),
                                    .init(color: .clear, location: 0.45), .init(color: .black.opacity(0.92), location: 0.78)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
@@ -69,7 +70,7 @@ struct SplashView: View {
     private var bottomBlock: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("8 RUNS · 8 STATIONS").font(F.t(11, .semibold)).tracking(0.28 * 11).foregroundStyle(C.yellow)
-            Wordmark(size: 72)   // 로고 이미지 (시안 v4)
+            Wordmark(size: 72, eightColor: .white, color: .white)   // 1.2.9: 흰 로고 (대표님 B안)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text("Every run. Every station. Every second on your wrist.")
                 .font(F.t(15)).lineSpacing(15 * 0.45 - 3).foregroundStyle(.white.opacity(0.78))
@@ -91,30 +92,60 @@ struct SplashView: View {
     }
 }
 
-// MARK: - 앱 켤 때 로고 (시작 화면 사진 + 가운데 SPLITS8, 버튼 없음)
+// MARK: - 앱 켤 때 로고 (1.2.9: 인스타 아웃트로와 같은 모양 — 검정 + 지글거리는 질감 + 가는 줄무늬 + 가운데 SPLITS8)
 
 struct LaunchLogoView: View {
     @State private var appear = false
     var body: some View {
         ZStack {
-            Color.black
+            Color(red: 10 / 255, green: 10 / 255, blue: 11 / 255)
             GeometryReader { g in
-                Image("splash").resizable().scaledToFill()
-                    .frame(width: g.size.width, height: g.size.height, alignment: Alignment(horizontal: .center, vertical: .splashFocus))
-                    .clipped()
+                Image("launchbg").resizable().scaledToFill()
+                    .frame(width: g.size.width, height: g.size.height).clipped()
             }
-            Color.black.opacity(0.5)
-            LinearGradient(stops: [.init(color: .black.opacity(0.4), location: 0), .init(color: .clear, location: 0.35),
-                                   .init(color: .clear, location: 0.6), .init(color: .black.opacity(0.85), location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-            Wordmark(size: 56, tracking: -0.03)
-                .scaleEffect(appear ? 1 : 0.94)
-                .opacity(appear ? 1 : 0)
+            LaunchGrain()
+            VStack(spacing: 14) {
+                Text("HYROX SPLIT TRACKER")
+                    .font(F.t(11, .semibold)).tracking(0.32 * 11)
+                    .foregroundStyle(Color(white: 0.55))
+                Wordmark(size: 56, eightColor: C.yellow, color: .white)
+                    .shadow(color: C.yellow.opacity(0.22), radius: 18)
+            }
+            .opacity(appear ? 1 : 0)
         }
         .ignoresSafeArea()
         .contentShape(Rectangle())
         .accessibilityIdentifier("launch.logo")
-        .onAppear { withAnimation(.easeOut(duration: 0.35)) { appear = true } }
+        .onAppear {
+            // 로고가 한 번 깜빡 켜짐
+            withAnimation(.easeOut(duration: 0.08)) { appear = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                withAnimation(.linear(duration: 0.05)) { appear = false }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) {
+                    withAnimation(.easeOut(duration: 0.18)) { appear = true }
+                }
+            }
+        }
+    }
+}
+
+/// 필름 질감: 흰 점 타일을 1/12초마다 다른 자리로 옮겨 지글거리게
+private struct LaunchGrain: View {
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 12)) { ctx in
+            let k: Int = Int(ctx.date.timeIntervalSinceReferenceDate * 12)
+            let dx: CGFloat = CGFloat((k * 73) % 256)
+            let dy: CGFloat = CGFloat((k * 151) % 256)
+            GeometryReader { g in
+                Image("grain").resizable(resizingMode: .tile)
+                    .frame(width: g.size.width + 256, height: g.size.height + 256)
+                    .offset(x: -dx, y: -dy)
+            }
+            .clipped()
+            .blendMode(.screen)
+            .opacity(0.55)
+        }
+        .allowsHitTesting(false)
     }
 }
 

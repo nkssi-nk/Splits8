@@ -162,6 +162,12 @@ final class WDelegate: NSObject, WKApplicationDelegate {
         guard let icon = Calib.icon(for: workoutConfiguration.activityType) else { return }
         DispatchQueue.main.async { Calib.shared.request(icon, keepAwake: true) }
     }
+
+    /// 1.2.9: 운동 중에 앱이 꺼졌다 다시 켜지면 시스템이 남은 운동 세션을 넘겨줌.
+    /// 받지 않으면 그 세션이 계속 남아 다음 운동이 시작되지 않음 (시간 · 거리 · 심박 0) → 받아서 끝냄
+    func handleActiveWorkoutRecovery() {
+        HKHealthStore().recoverActiveWorkoutSession { old, _ in old?.end() }
+    }
 }
 
 // MARK: - 보정 화면

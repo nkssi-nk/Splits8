@@ -1061,11 +1061,13 @@ struct Settings: Codable, Hashable {
         get { voiceLapOpt ?? true }
         set { voiceLapOpt = newValue ? nil : false }
     }
-    /// 음성 안내 소리가 있는 언어인지 (지금은 한국어만). 앱 안에서 고른 언어 → 없으면 기기 언어
-    var voiceLangOK: Bool {
-        if let l = lang { return l == "ko" }
-        return Fm.isKorean
+    /// 1.2.9: 음성 언어 — 한국어면 "ko", 아니면 "en". 앱 안에서 고른 언어 → 없으면 기기 언어
+    var voiceLang: String {
+        if let l = lang { return l == "ko" ? "ko" : "en" }
+        return Fm.isKorean ? "ko" : "en"
     }
+    /// 음성 안내 소리가 있는 언어인지 (1.2.9: 한국어 · 영어 둘 다 있어서 늘 참)
+    var voiceLangOK: Bool { true }
     /// 운동 중에 실제로 말할지
     var voiceActive: Bool { voiceOn && voiceLangOK }
 

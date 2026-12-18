@@ -781,6 +781,7 @@ fun WSummary() {
             }
             item { Spacer(Modifier.height(40.dp)) }
         }
+        androidx.wear.compose.material3.ScrollIndicator(state, Modifier.align(Alignment.CenterEnd))   // 1.2.9 Play Wear 품질
     }
 }
 

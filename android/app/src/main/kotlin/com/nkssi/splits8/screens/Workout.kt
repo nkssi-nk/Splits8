@@ -102,7 +102,7 @@ fun SetWorkoutView() {
  */
 @Composable
 private fun VoiceSection(s: Settings) {
-    val ko = L10n.isKorean
+    val ko = true            // 1.2.9: 영어 음성도 생겨서 늘 켤 수 있음
     val on = s.voice && ko
     SectionLabel("VOICE GUIDANCE")
     Column(Modifier.fillMaxWidth().card8().alpha(if (ko) 1f else 0.45f)) {

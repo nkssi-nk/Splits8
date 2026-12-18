@@ -42,10 +42,18 @@ class VoicePlayer(context: Context) {
 
     init {
         // 1.2.2: 조각 길이(clips.json 의 dur) — 응원이 안내와 겹치지 않게 VoiceCoach 가 씀
-        if (!VoiceDur.loaded) h.post { runCatching { VoiceDur.load(app.assets.open("voice/ko/clips.json").bufferedReader().use { it.readText() }) } }
+        ensureDur()
+    }
+
+    /** 1.2.9: 조각 길이 표를 지금 앱 언어로 (언어를 바꾸면 다시 읽음) */
+    private fun ensureDur() {
+        val dir = com.nkssi.splits8.shared.VoiceLang.dir
+        if (VoiceDur.lang == dir && VoiceDur.loaded) return
+        h.post { runCatching { VoiceDur.load(app.assets.open("voice9/$dir/clips.json").bufferedReader().use { it.readText() }); VoiceDur.lang = dir } }
     }
 
     fun play(line: VoiceCoach.Line) {
+        ensureDur()
         if (line.clips.isEmpty()) return
         h.post { enqueue(line) }
     }
@@ -113,7 +121,8 @@ class VoicePlayer(context: Context) {
 
     /** 조각 하나 준비 (없으면 null). m4a 는 압축 안 하고 넣어져서 바로 열림, 안 되면 임시 파일로 */
     private fun open(id: String): MediaPlayer? {
-        val path = "voice/ko/$id.m4a"
+        val dir = com.nkssi.splits8.shared.VoiceLang.dir
+        val path = "voice9/$dir/$id.m4a"
         val mp = MediaPlayer()
         return runCatching {
             mp.setAudioAttributes(attrs)
@@ -123,7 +132,7 @@ class VoicePlayer(context: Context) {
             if (!fromFd) {
                 mp.reset()
                 mp.setAudioAttributes(attrs)
-                val f = File(app.cacheDir, "voice_$id.m4a")
+                val f = File(app.cacheDir, "voice9_${dir}_$id.m4a")
                 if (!f.exists()) app.assets.open(path).use { inp -> f.outputStream().use { inp.copyTo(it) } }
                 mp.setDataSource(f.absolutePath)
             }

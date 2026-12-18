@@ -56,7 +56,7 @@ class WShots {
         WNav.open(null); WNav.quick = emptyList(); WNav.program = null
     }
 
-    @After fun tearDown() { WNav.open(null) }
+    @After fun tearDown() { WNav.open(null); org.robolectric.RuntimeEnvironment.setFontScale(1f) }
 
     private fun shot(name: String, lang: String = "en", aod: Boolean = false) {
         L10n.lang = lang
@@ -64,6 +64,13 @@ class WShots {
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/$name.png")
     }
+
+    // 1.2.9 (Play Wear 품질 12-18): 시스템 글꼴 크게(1.3배) — 글자가 잘리지 않는지 · 스크롤바
+    private fun big(name: String, setup: () -> Unit = {}) { org.robolectric.RuntimeEnvironment.setFontScale(1.3f); setup(); shot(name) }
+    @Test fun w30BigFontHome() = big("w30_bigfont_home")
+    @Test fun w30BigFontPrograms() = big("w30_bigfont_programs") { WNav.mode = Mode.Training; WNav.open(WScreen.Programs) }
+    @Test fun w30BigFontConfirm() = big("w30_bigfont_confirm_sim") { WNav.mode = Mode.Sim; WNav.open(WScreen.Confirm) }
+    @Test fun w30BigFontLive() { org.robolectric.RuntimeEnvironment.setFontScale(1.3f); live("w30_bigfont_live", idx = 2, el = 132) }
 
     // 운동 전
 

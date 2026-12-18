@@ -103,9 +103,10 @@ data class VoicePrefs(
     val laps: Int = 0,
 ) {
     companion object {
-        /** 지금은 한국어 조각만 있어서, 앱이 한국어가 아니면 끔 */
+        /** 1.2.9: 한국어 · 영어 조각이 다 있어서 언어와 상관없이 켬 (korean 은 예전 호출 모양 그대로 두려고 남김) */
+        @Suppress("UNUSED_PARAMETER")
         fun of(s: Settings, korean: Boolean) = VoicePrefs(
-            on = s.voice && korean, everyM = s.voiceEvery,
+            on = s.voice, everyM = s.voiceEvery,
             dist = s.voiceDist, time = s.voiceTime, pace = s.voicePace, hr = s.voiceHr, cheer = s.voiceCheer,
             laps = if (s.voiceLap) s.event.lapsPerRun else 0,
         )
@@ -520,6 +521,8 @@ class VoiceCoach(private val prefs: VoicePrefs, private val rnd: Random = Random
  */
 object VoiceDur {
     @Volatile private var map: Map<String, Double> = emptyMap()
+    /** 1.2.9: 지금 읽어 둔 표의 언어 ("ko" / "en") */
+    @Volatile var lang: String = ""
 
     fun of(id: String): Double = map[id] ?: 1.0
 
@@ -539,6 +542,11 @@ object VoiceDur {
     }
 
     val loaded: Boolean get() = map.isNotEmpty()
+}
+
+/** 1.2.9: 코치 음성 언어 — 앱 언어가 한국어면 assets/voice/ko, 그 밖은 assets/voice/en (코치 음성 v9 한 · 영) */
+object VoiceLang {
+    val dir: String get() = if (L10n.isKorean) "ko" else "en"
 }
 
 /**

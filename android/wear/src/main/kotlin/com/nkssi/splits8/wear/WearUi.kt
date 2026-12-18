@@ -133,11 +133,21 @@ fun T(
     BoxWithConstraints(modifier, contentAlignment = box) {
         val m = rememberTextMeasurer()
         val maxW = constraints.maxWidth
-        val k = remember(s, st, maxW) {
-            if (maxW == Constraints.Infinity) 1f else {
+        val maxH = constraints.maxHeight
+        // 1.2.9 (Play Wear 품질 12-18): 시스템 글꼴을 크게 해도 잘리지 않게 — 폭 · 높이 둘 다에 맞춰 줄임.
+        // 글꼴 배율만큼 더 줄일 수 있게 (자리가 있으면 크게, 없으면 원래 크기까지)
+        val fScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val floor = minScale / fScale.coerceAtLeast(1f)
+        val checkH = fScale > 1.01f            // 보통 글꼴 크기에선 예전과 똑같이 (높이는 안 봄)
+        val k = remember(s, st, maxW, maxH, floor, checkH) {
+            if (maxW == Constraints.Infinity && (!checkH || maxH == Constraints.Infinity)) 1f else {
                 var x = 1f
-                while (x > minScale && m.measure(s, st.copy(fontSize = st.fontSize * x), softWrap = false, maxLines = 1).size.width > maxW) x -= 0.03f
-                max(x, minScale)
+                while (x > floor) {
+                    val sz = m.measure(s, st.copy(fontSize = st.fontSize * x), softWrap = false, maxLines = 1).size
+                    if ((maxW == Constraints.Infinity || sz.width <= maxW) && (!checkH || maxH == Constraints.Infinity || sz.height <= maxH)) break
+                    x -= 0.03f
+                }
+                max(x, floor)
             }
         }
         BasicText(s, style = st.copy(fontSize = st.fontSize * k), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)

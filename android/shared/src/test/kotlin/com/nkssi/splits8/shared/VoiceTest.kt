@@ -100,7 +100,7 @@ class VoiceTest {
     @Test fun offSaysNothing() {
         val c = VoiceCoach(VoicePrefs(on = false))
         assertNull(c.update(obs(sim, 0), 0))
-        assertFalse(VoicePrefs.of(Settings().withVoice(true), korean = false).on)
+        assertTrue(VoicePrefs.of(Settings().withVoice(true), korean = false).on)   // 1.2.9: 영어 음성도 있음
         assertTrue(VoicePrefs.of(Settings().withVoice(true), korean = true).on)
     }
 

@@ -105,13 +105,17 @@ fun RoundList(tag: String, modifier: Modifier = Modifier, center: Int = 1, offse
               content: androidx.wear.compose.foundation.lazy.ScalingLazyListScope.() -> Unit) {
     val state = rememberScalingLazyListState(initialCenterItemIndex = center, initialCenterItemScrollOffset = offset)
     val k = wk()
-    ScalingLazyColumn(
-        modifier.fillMaxSize().testTag(tag),
-        state = state,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = (side * k).dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-        content = content,
-    )
+    // 1.2.9 (Play Wear 품질 거부 12-18): 넘길 수 있는 목록엔 오른쪽 스크롤바
+    Box(modifier.fillMaxSize()) {
+        ScalingLazyColumn(
+            Modifier.fillMaxSize().testTag(tag),
+            state = state,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = (side * k).dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+            content = content,
+        )
+        androidx.wear.compose.material3.ScrollIndicator(state, Modifier.align(Alignment.CenterEnd))
+    }
 }
 
 // MARK: - 1.2.7 메뉴 공통 (검정 + 테마 빛 덩어리, 유리 카드 · 버튼)
@@ -220,7 +224,7 @@ fun WPrograms() {
         RoundList("w.programs", side = 0f) {
             item { WTitle("Training") }
             item {
-                Row(Modifier.width(screenFrac(0.72f)).height((30 * k).dp).glassBg((15 * k).dp, GlassYellow, 0.47f, 0.27f)
+                Row(Modifier.width(screenFrac(0.72f)).heightIn(min = (30 * k).dp).glassBg((15 * k).dp, GlassYellow, 0.47f, 0.27f)
                     .press { WNav.quick = emptyList(); WNav.open(WScreen.Quick) }.padding(horizontal = (14 * k).dp).testTag("w.quick"),
                     verticalAlignment = Alignment.CenterVertically) {
                     T("Quick training", F.t(14 * k, W600, Color.Black), Modifier.weight(1f), align = TextAlign.Start)
@@ -301,7 +305,7 @@ fun WQuick(buzz: (BuzzKind) -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(g)) {
                     if (WNav.quick.isEmpty()) T("Tap to add", F.t(12 * k, color = C.text3))
                     for (q in WNav.quick) {
-                        Row(Modifier.height((20 * k).dp).glassBg((7 * k).dp, GlassClear, 0.47f).padding(horizontal = (6 * k).dp),
+                        Row(Modifier.heightIn(min = (20 * k).dp).glassBg((7 * k).dp, GlassClear, 0.47f).padding(horizontal = (6 * k).dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((4 * k).dp)) {
                             Icon8(q.icon, (11 * k).dp, if (q.icon == "run") Tint.White else Tint.Yellow)
                             T(chipLabel(q), F.t(11 * k, W600), translate = false)
@@ -330,7 +334,7 @@ fun WQuick(buzz: (BuzzKind) -> Unit) {
         // 알림 (가운데 위쪽에 잠깐)
         AnimatedVisibility(toast != null, Modifier.align(Alignment.TopCenter).padding(top = (46 * k).dp).widthIn(max = roundWidth(46 * k)),
             enter = fadeIn() + slideInVertically { -it / 2 }, exit = fadeOut()) {
-            Box(Modifier.height(26.dp).glassBg(13.dp, GlassYellow, 0.47f, 0.27f).padding(horizontal = 10.dp).testTag("w.quickToast"),
+            Box(Modifier.heightIn(min = 26.dp).glassBg(13.dp, GlassYellow, 0.47f, 0.27f).padding(horizontal = 10.dp).testTag("w.quickToast"),
                 contentAlignment = Alignment.Center) {
                 T(toast ?: "", F.t(13, W600, Color.Black), translate = false)
             }
@@ -343,7 +347,7 @@ const val MAX_SEGS = 16
 @Composable
 private fun SmallButton(t: String, modifier: Modifier, onClick: () -> Unit) {
     val k = wk()
-    Box(modifier.height((28 * k).dp).glassBg((14 * k).dp, GlassClear).press(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(modifier.heightIn(min = (28 * k).dp).glassBg((14 * k).dp, GlassClear).press(onClick = onClick), contentAlignment = Alignment.Center) {
         T(t, F.t(11 * k, W600), Modifier.padding(horizontal = 4.dp))
     }
 }
@@ -524,7 +528,7 @@ fun WGoalPicker() {
 @Composable
 private fun SegRow(icon: String, name: String, right: String) {
     val k = wk()
-    Row(Modifier.fillMaxWidth().height((20 * k).dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((7 * k).dp)) {
+    Row(Modifier.fillMaxWidth().heightIn(min = (20 * k).dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((7 * k).dp)) {
         Icon8(icon, (12 * k).dp, if (icon == "run") Tint.White else if (icon == "roxzone" || icon == "rest") Tint.Mute else Tint.Yellow)
         T(name, F.t(13 * k, W500), Modifier.weight(1f), align = TextAlign.Start, minScale = 0.8f, translate = false)
         T(right, F.num(13 * k, W500, Color.White.copy(alpha = 0.6f)), minScale = 0.8f, translate = false)

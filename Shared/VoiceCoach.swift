@@ -2,7 +2,7 @@ import Foundation
 import AVFoundation
 
 // MARK: - 19번: 운동 중 음성 안내 (아나운서 목소리 조각 이어 붙이기)
-// 소리 조각: Resources/Voice/ko/<id>.m4a (앱 묶음 안 "Voice/ko" 폴더 — project.yml 에서 폴더째 넣음)
+// 소리 조각: Resources/Voice9/<ko|en>/<id>.m4a (앱 묶음 안 "Voice9/ko" · "Voice9/en" 폴더 — project.yml 에서 폴더째 넣음)
 // 워치로 운동하면 워치(WorkoutEngine)가, 아이폰만으로 운동하면 아이폰(PhoneRunEngine)이 말함.
 // 아이폰이 워치 운동을 같이 보여 주기만 할 때(Mirror)는 말하지 않음 (소리 두 번 안 나게).
 // 모두 메인 스레드에서 부름.
@@ -20,8 +20,10 @@ final class VoiceCoach: NSObject, AVAudioPlayerDelegate {
         let pri: Pri
     }
 
-    /// 앱 묶음 안 폴더 (project.yml: Resources/Voice 를 폴더째 → "Voice/ko/…")
-    static let folder = "Voice/ko"
+    /// 1.2.9: 음성 언어 ("ko" · "en"). begin · count 에서 설정을 읽어 맞춤
+    static var lang: String = "ko"
+    /// 앱 묶음 안 폴더 (project.yml: Resources/Voice9 를 폴더째 → "Voice9/ko/…" · "Voice9/en/…")
+    static var folder: String { "Voice9/" + lang }
     /// 한 문장 안 조각 사이 (1.2.5: 조각 끝 쉼을 잘라서 0.12 → 0.03, 이어 말하듯)
     static let clipGap: Double = 0.03
     /// 문장과 문장 사이
@@ -95,6 +97,7 @@ final class VoiceCoach: NSObject, AVAudioPlayerDelegate {
     func begin(_ s: Settings, seq: [Seg], runCard: Bool, open: Bool, announce: Bool = true, kind: String? = nil,
                mode: Mode? = nil) {
         cutAll()
+        VoiceCoach.lang = s.voiceLang
         enabled = s.voiceActive
         race = !runCard && !open && !WKind.isNew(kind) && (mode == .race || mode == .sim) && RaceVoice.isRace(seq)
         // 1.2.3: 바퀴 안내는 레이스(대회) 모드만 — 풀 시뮬 · 트레이닝은 어디서 뛸지 몰라서 안 함
@@ -159,6 +162,7 @@ final class VoiceCoach: NSObject, AVAudioPlayerDelegate {
 
     /// 시작 전 3 · 2 · 1 (타이머 운동). begin 전에 불리므로 설정을 여기서 읽음
     func count(_ s: Settings, _ n: Int) {
+        VoiceCoach.lang = s.voiceLang
         enabled = s.voiceActive
         guard enabled, (1...3).contains(n) else { return }
         say(["cd_\(n)"], .segment, interrupt: true)
